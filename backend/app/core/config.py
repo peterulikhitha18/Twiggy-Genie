@@ -42,6 +42,16 @@ class Settings(BaseSettings):
     preview_ttl_minutes: int = 5
     simulator_stage_seconds: int = 15
 
+    @field_validator("database_url")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        url = value.strip()
+        if url.startswith("postgres://"):
+            return "postgresql+asyncpg://" + url[len("postgres://") :]
+        if url.startswith("postgresql://"):
+            return "postgresql+asyncpg://" + url[len("postgresql://") :]
+        return url
+
     @field_validator("allowed_origins")
     @classmethod
     def normalize_origins(cls, value: str) -> str:

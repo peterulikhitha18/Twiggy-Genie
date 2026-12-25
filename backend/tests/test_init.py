@@ -45,6 +45,21 @@ def test_settings_production_rejects_placeholders():
             service_auth_token="b" * 24,
         )
 
+    normalized = Settings(
+        app_env="production",
+        database_url="postgresql://user:pass@aws-0-ap-south-1.pooler.supabase.com:5432/postgres",
+        jwt_secret="a" * 40,
+        service_auth_token="b" * 24,
+    )
+    assert normalized.database_url.startswith("postgresql+asyncpg://")
+    normalized_short = Settings(
+        app_env="production",
+        database_url="postgres://user:pass@aws-0-ap-south-1.pooler.supabase.com:5432/postgres",
+        jwt_secret="a" * 40,
+        service_auth_token="b" * 24,
+    )
+    assert normalized_short.database_url.startswith("postgresql+asyncpg://")
+
 
 @pytest.mark.asyncio
 async def test_database_tables_and_constraints(tmp_path):
