@@ -1,0 +1,68 @@
+services:
+  - type: web
+    name: twiggy-genie-backend
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: JWT_EXPIRE_MINUTES
+        value: "1440"
+      - key: SERVICE_AUTH_TOKEN
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: DATASET_PATH
+        value: ../02_Dataset/twiggy_genie_v1
+      - key: DELIVERY_FEE_PAISE
+        value: "3000"
+      - key: GST_RATE
+        value: "0.05"
+      - key: SIMULATOR_STAGE_SECONDS
+        value: "15"
+
+  - type: web
+    name: twiggy-genie-mcp
+    runtime: python
+    plan: free
+    rootDir: mcp_server
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: MCP_HOST
+        value: 0.0.0.0
+      - key: MCP_PATH
+        value: /mcp
+      - key: LOG_LEVEL
+        value: INFO
+      - key: BACKEND_BASE_URL
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: STATELESS_HTTP
+        value: "false"
