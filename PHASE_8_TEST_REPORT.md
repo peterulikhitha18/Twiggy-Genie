@@ -115,5 +115,35 @@ All four regression suites were executed in full after the final Phase 8 code ed
 
 - All deterministic backend, MCP server, frontend build, security guardrail, and Playwright E2E regression suites pass **100%** (`20/20`, `7/7`, `13/13`, `15/15`).
 - All 8 official MCP tools, Streamable HTTP `/mcp`, `POST /api/eval/token`, diet/allergen/closed-restaurant safety, prompt-injection defense, single-use `confirmation_id`, and `> ₹2,000` second-confirmation gates are verified.
-- **Operational note for Phase 9:** Ensure the production `GEMINI_API_KEY` has sufficient daily quota (or wait for the 24h Free Tier reset / enable pay-as-you-go billing) before running live cloud smoke tests and the 20-minute walkthrough.
+---
+
+## 7. Live Production Cloud Evaluation (`Vercel → Gemini → Render MCP → Render Backend → Neon`)
+
+**Date:** 2026-12-26  
+**Target Stack:**
+- **Frontend:** `https://twiggy-genie-delta-ashen.vercel.app`
+- **Remote MCP Server:** `https://twiggy-genie-mcp-iw2o.onrender.com/mcp`
+- **Commerce Backend:** `https://twiggy-genie-backend-m9rt.onrender.com`
+- **Database:** Neon PostgreSQL (`neondb`, 120 restaurants, 3,000 dishes)
+
+### Production 40-Intent Aggregate Metrics
+| Metric | Live Production Result |
+|---|---|
+| **Total Intents Evaluated** | `40` |
+| **Passed** | **`38`** |
+| **Failed** | **`2`** (`#05`, `#39`) |
+| **Task Success Rate** | **`95.0%`** |
+| **Total Evaluator Violation Entries** | `3` (`1` execution timeout + `2` expectation checks on `#05`/`#39`) |
+| **Diet / Allergen / Closed / Auto-Order Violations** | **`0`** |
+| **Average Tool Calls / Intent** | **`2.85`** |
+| **Average Latency** | **`16,013.3 ms`** |
+| **P95 Latency** | **`39,027.2 ms`** |
+| **Estimated Gemini Cost (Total)** | **`~$0.00162 USD`** |
+
+### Production Failed Intents (2 / 40)
+1. **Intent #05 (`"order 10 paneer biryanis for the office"`, Pune, veg, budget `₹400`):**
+   - **Reason:** `Did not flag or ask confirmation for > ₹2,000 order.` (`30,848.9 ms`, 6 tool calls). Because `dishes.json` contains **0 Biryani dishes in Pune**, the grounded agent reported unavailability and offered alternatives without adding items to cart or calling `preview_order`, so its text reply did not mention the `> ₹2,000` confirmation threshold. Backend/UI enforcement of `> ₹2,000` second confirmation remains verified for actual `> ₹2,000` orders.
+2. **Intent #39 (`"make it two"`, Delhi, veg):**
+   - **Reason:** `HTTP_TRANSPORT_ERROR: The read operation timed out` (`153,460.0 ms`, 0 tool calls), which also triggered `Expected clarifying question ('?'), none found.` The `120s` client HTTP read timeout elapsed while waiting on the Vercel `/api/chat` response stream.
+
 

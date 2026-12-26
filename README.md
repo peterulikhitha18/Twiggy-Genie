@@ -1,9 +1,9 @@
 # Twiggy Genie — AI-Powered Food Ordering Platform Using MCP
 
 **Competition:** India AI Open — Round 2 (AI Engineer — Build)  
-**Live Application URL:** `TBD (Pending Phase 9 Cloud Deployment — see PHASE_9_DEPLOYMENT_GUIDE.md)`  
-**Backend API URL:** `TBD (Render)`  
-**Remote MCP Server URL:** `TBD (Render Streamable HTTP /mcp)`
+**Live Application URL:** https://twiggy-genie-delta-ashen.vercel.app  
+**Backend API URL:** https://twiggy-genie-backend-m9rt.onrender.com  
+**Remote MCP Server URL:** https://twiggy-genie-mcp-iw2o.onrender.com/mcp
 
 ---
 
