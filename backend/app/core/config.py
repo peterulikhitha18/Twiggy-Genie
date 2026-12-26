@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -46,10 +47,56 @@ class Settings(BaseSettings):
     @classmethod
     def normalize_database_url(cls, value: str) -> str:
         url = value.strip()
+        for prefix in ("export ", "DATABASE_URL=", "database_url=", "psql "):
+            if url.lower().startswith(prefix.lower()):
+                url = url[len(prefix) :].strip()
+                if (url.startswith("'") and url.endswith("'")) or (
+                    url.startswith('"') and url.endswith('"')
+                ):
+                    url = url[1:-1].strip()
+        if (url.startswith("'") and url.endswith("'")) or (
+            url.startswith('"') and url.endswith('"')
+        ):
+            url = url[1:-1].strip()
+        url = "".join(url.split())
+
+        if not url:
+            raise ValueError(
+                "DATABASE_URL is empty. Set it to a valid SQLite or PostgreSQL connection string."
+            )
+
         if url.startswith("postgres://"):
-            return "postgresql+asyncpg://" + url[len("postgres://") :]
-        if url.startswith("postgresql://"):
-            return "postgresql+asyncpg://" + url[len("postgresql://") :]
+            url = "postgresql+asyncpg://" + url[len("postgres://") :]
+        elif url.startswith("postgresql://"):
+            url = "postgresql+asyncpg://" + url[len("postgresql://") :]
+
+        if url.startswith("postgresql+asyncpg://"):
+            parts = urlsplit(url)
+            if parts.query:
+                filtered: list[tuple[str, str]] = []
+                has_ssl = False
+                sslmode_val: str | None = None
+                for k, v in parse_qsl(parts.query, keep_blank_values=True):
+                    lk = k.lower()
+                    if lk == "channel_binding":
+                        continue
+                    if lk == "sslmode":
+                        sslmode_val = v.lower()
+                        continue
+                    if lk == "ssl":
+                        has_ssl = True
+                    filtered.append((k, v))
+                if not has_ssl and sslmode_val and sslmode_val != "disable":
+                    filtered.append(("ssl", "require"))
+                url = urlunsplit(
+                    (
+                        parts.scheme,
+                        parts.netloc,
+                        parts.path,
+                        urlencode(filtered),
+                        parts.fragment,
+                    )
+                )
         return url
 
     @field_validator("allowed_origins")
@@ -78,6 +125,16 @@ class Settings(BaseSettings):
                     "Production DATABASE_URL must point to PostgreSQL, not SQLite."
                 )
         return self
+
+
+def describe_database_url(database_url: str) -> dict[str, str]:
+    """Return non-sensitive connection metadata (scheme, host, database) without credentials."""
+    parts = urlsplit(database_url)
+    return {
+        "scheme": parts.scheme or "unknown",
+        "hostname": parts.hostname or "local",
+        "database": parts.path.lstrip("/") or "(default)",
+    }
 
 
 @lru_cache

@@ -23,7 +23,7 @@ from app.models import (
 
 
 def test_settings_local_defaults():
-    settings = Settings(app_env="development")
+    settings = Settings(_env_file=None, app_env="development")
     assert settings.database_url.startswith("sqlite+aiosqlite")
     assert settings.delivery_fee_paise == 3000
     assert settings.high_value_threshold_paise == 200000
@@ -59,6 +59,36 @@ def test_settings_production_rejects_placeholders():
         service_auth_token="b" * 24,
     )
     assert normalized_short.database_url.startswith("postgresql+asyncpg://")
+
+    neon_snippet = Settings(
+        app_env="production",
+        database_url="psql 'postgresql://user:pass@ep-cool-123.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require'",
+        jwt_secret="a" * 40,
+        service_auth_token="b" * 24,
+    )
+    assert (
+        neon_snippet.database_url
+        == "postgresql+asyncpg://user:pass@ep-cool-123.us-east-2.aws.neon.tech/neondb?ssl=require"
+    )
+
+    neon_env_line = Settings(
+        app_env="production",
+        database_url="DATABASE_URL='postgresql://user:pass@ep-cool-123.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require'",
+        jwt_secret="a" * 40,
+        service_auth_token="b" * 24,
+    )
+    assert (
+        neon_env_line.database_url
+        == "postgresql+asyncpg://user:pass@ep-cool-123.us-east-2.aws.neon.tech/neondb?ssl=require"
+    )
+
+    with pytest.raises(ValidationError):
+        Settings(
+            app_env="production",
+            database_url="   ",
+            jwt_secret="a" * 40,
+            service_auth_token="b" * 24,
+        )
 
 
 @pytest.mark.asyncio

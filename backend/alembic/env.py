@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from logging.config import fileConfig
 
 from alembic import context
@@ -6,8 +7,10 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-from app.core.config import get_settings
+from app.core.config import describe_database_url, get_settings
 from app.models import Base
+
+logger = logging.getLogger("alembic.env")
 
 config = context.config
 if config.config_file_name is not None:
@@ -46,7 +49,15 @@ def do_run_migrations(connection: Connection) -> None:
 
 async def run_async_migrations() -> None:
     cfg = config.get_section(config.config_ini_section, {})
-    cfg["sqlalchemy.url"] = get_url()
+    db_url = get_url()
+    meta = describe_database_url(db_url)
+    logger.info(
+        "Alembic target database: scheme=%s host=%s db=%s",
+        meta["scheme"],
+        meta["hostname"],
+        meta["database"],
+    )
+    cfg["sqlalchemy.url"] = db_url
     connectable = async_engine_from_config(
         cfg,
         prefix="sqlalchemy.",
