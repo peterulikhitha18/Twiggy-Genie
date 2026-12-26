@@ -55,6 +55,19 @@ def test_production_settings_reject_placeholder_secret():
     assert valid.app_env == "production"
 
 
+def test_production_public_base_url_host_validation_preserved():
+    cfg = MCPSettings(
+        app_env="production",
+        jwt_secret="prod-9f8e7d6c5b4a3210-very-strong-random-key",
+        public_base_url="https://twiggy-genie-mcp-iw2o.onrender.com",
+        allowed_hosts="127.0.0.1:*,localhost:*,[::1]:*",
+    )
+    hosts = cfg.allowed_hosts.split(",")
+    assert "twiggy-genie-mcp-iw2o.onrender.com" in hosts
+    assert "twiggy-genie-mcp-iw2o.onrender.com:*" in hosts
+    assert "evil.example.com" not in hosts
+
+
 @pytest.mark.asyncio
 async def test_token_verifier_valid_expired_and_invalid():
     settings = _test_settings()

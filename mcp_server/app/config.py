@@ -1,5 +1,6 @@
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -60,6 +61,38 @@ class MCPSettings(BaseSettings):
                 raise ValueError(
                     "Production JWT_SECRET must be at least 32 characters and not a placeholder."
                 )
+
+        # Normalize ALLOWED_HOSTS (strip accidental scheme/path) and include PUBLIC_BASE_URL host
+        normalized_hosts: list[str] = []
+        seen_hosts: set[str] = set()
+
+        def _add_host_entry(raw: str) -> None:
+            entry = raw.strip()
+            if not entry:
+                return
+            if "://" in entry:
+                entry = urlsplit(entry).netloc
+            entry = entry.rstrip("/")
+            if not entry:
+                return
+            for candidate in (
+                (entry, f"{entry}:*")
+                if ":" not in entry and not entry.startswith("[")
+                else (entry,)
+            ):
+                low = candidate.lower()
+                if low not in seen_hosts:
+                    seen_hosts.add(low)
+                    normalized_hosts.append(candidate)
+
+        for item in self.allowed_hosts.split(","):
+            _add_host_entry(item)
+
+        pub_netloc = urlsplit(self.public_base_url).netloc
+        if pub_netloc:
+            _add_host_entry(pub_netloc)
+
+        self.allowed_hosts = ",".join(normalized_hosts)
         return self
 
 
