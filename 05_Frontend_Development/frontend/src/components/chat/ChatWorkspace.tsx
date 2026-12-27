@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import type { LLMStreamEvent } from "@/lib/ai/types";
 import { useAuth } from "@/lib/auth-context";
 import { useCart } from "@/lib/cart-context";
+import { useSpeechSynthesis } from "@/lib/use-speech-synthesis";
 import { useVoiceInput } from "@/lib/use-voice-input";
 import type { DishOut, OrderPreviewOut, RestaurantOut } from "@/lib/types";
 
@@ -19,6 +20,14 @@ const SUGGESTED_PROMPTS = [
   "Show me Jain-friendly restaurants nearby",
   "What is currently in my cart?",
   "Track my latest order",
+];
+
+const SMART_PROMPT_CHIPS = [
+  { label: "Veg restaurants", prompt: "Show vegetarian restaurants in my city" },
+  { label: "Jain food", prompt: "Find Jain-friendly dishes near me" },
+  { label: "Budget under ₹250", prompt: "Find budget-friendly meals under ₹250" },
+  { label: "Discover restaurants", prompt: "Discover top-rated open restaurants near me" },
+  { label: "Track my order", prompt: "Track my latest order" },
 ];
 
 export function ChatWorkspace() {
@@ -48,6 +57,14 @@ export function ChatWorkspace() {
     stopListening,
     clearError: clearVoiceError,
   } = useVoiceInput({ onFinalTranscript: handleVoiceTranscript });
+
+  const {
+    isSupported: isSpeechSupported,
+    speakingMessageId,
+    error: speechError,
+    toggleSpeak,
+    clearError: clearSpeechError,
+  } = useSpeechSynthesis();
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -299,6 +316,9 @@ export function ChatWorkspace() {
                   ? () => void sendMessage(lastUserPrompt)
                   : undefined
               }
+              isSpeaking={speakingMessageId === msg.id}
+              isSpeechSupported={isSpeechSupported}
+              onToggleSpeak={toggleSpeak}
             />
           ))
         )}
@@ -344,6 +364,23 @@ export function ChatWorkspace() {
               type="button"
               onClick={clearVoiceError}
               aria-label="Dismiss voice error"
+              className="rounded p-0.5 text-[#9A3412] hover:bg-[#FED7AA]/40 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {speechError && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-2 rounded-xl border border-[#FED7AA] bg-[#FFF7ED] px-3 py-2 text-xs text-[#9A3412]"
+          >
+            <span>{speechError}</span>
+            <button
+              type="button"
+              onClick={clearSpeechError}
+              aria-label="Dismiss speech playback notice"
               className="rounded p-0.5 text-[#9A3412] hover:bg-[#FED7AA]/40 cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
@@ -411,6 +448,23 @@ export function ChatWorkspace() {
             <span className="hidden sm:inline">Send</span>
           </Button>
         </form>
+
+        <div
+          aria-label="Smart suggested prompts"
+          className="flex flex-wrap items-center gap-1.5 pt-0.5"
+        >
+          {SMART_PROMPT_CHIPS.map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              disabled={isStreaming || isListening}
+              onClick={() => void sendMessage(chip.prompt)}
+              className="rounded-full border border-[#E8DFD1] bg-[#FBF8F3] px-3 py-1 text-xs font-medium text-[#57534E] hover:border-[#F97316] hover:bg-[#FFF7ED] hover:text-[#EA580C] transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

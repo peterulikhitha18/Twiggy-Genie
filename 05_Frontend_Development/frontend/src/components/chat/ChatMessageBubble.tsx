@@ -11,7 +11,9 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  Square,
   Star,
+  Volume2,
 } from "lucide-react";
 
 import { SafetyBadge, VegIndicator } from "@/components/DishCard";
@@ -41,6 +43,9 @@ interface ChatMessageBubbleProps {
   onAddToCart: (restaurantId: string, dish: DishOut) => void;
   onReviewPreview: (preview: OrderPreviewOut) => void;
   onRetry?: () => void;
+  isSpeaking?: boolean;
+  isSpeechSupported?: boolean;
+  onToggleSpeak?: (messageId: string, text: string) => void;
 }
 
 export function ChatMessageBubble({
@@ -48,6 +53,9 @@ export function ChatMessageBubble({
   onAddToCart,
   onReviewPreview,
   onRetry,
+  isSpeaking = false,
+  isSpeechSupported = true,
+  onToggleSpeak,
 }: ChatMessageBubbleProps) {
   const isUser = message.role === "user";
 
@@ -67,9 +75,46 @@ export function ChatMessageBubble({
         )}
       >
         {!isUser && (
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F97316]">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Twiggy Genie</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F97316]">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Twiggy Genie</span>
+            </div>
+            {message.content && !message.isStreaming && onToggleSpeak && (
+              <button
+                type="button"
+                onClick={() => onToggleSpeak(message.id, message.content)}
+                aria-label={
+                  isSpeaking ? "Stop speaking response" : "Listen to response"
+                }
+                aria-pressed={isSpeaking}
+                title={
+                  !isSpeechSupported
+                    ? "Voice playback is not supported in this browser"
+                    : isSpeaking
+                      ? "Stop speaking"
+                      : "Listen to response"
+                }
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                  isSpeaking
+                    ? "border-[#F97316] bg-[#FFF7ED] text-[#EA580C]"
+                    : "border-[#E8DFD1] bg-[#FBF8F3] text-[#57534E] hover:border-[#F97316] hover:bg-[#FFF7ED] hover:text-[#EA580C]"
+                )}
+              >
+                {isSpeaking ? (
+                  <>
+                    <Square className="h-3 w-3 fill-current" />
+                    <span>Stop</span>
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Listen</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
         )}
 
