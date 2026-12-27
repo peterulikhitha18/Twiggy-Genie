@@ -12,6 +12,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 
+import { FoodVisual } from "@/components/FoodVisual";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -91,6 +92,7 @@ export function DishCard({
     >
       <CardContent className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
         <div className="space-y-2.5">
+          <FoodVisual name={dish.name} className="h-24 w-full" />
           <div className="flex items-start justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <VegIndicator vegType={dish.veg_type} />

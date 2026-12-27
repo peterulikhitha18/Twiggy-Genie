@@ -13,7 +13,12 @@ import { useAuth } from "@/lib/auth-context";
 import { useCart } from "@/lib/cart-context";
 import { useSpeechSynthesis } from "@/lib/use-speech-synthesis";
 import { useVoiceInput } from "@/lib/use-voice-input";
-import type { DishOut, OrderPreviewOut, RestaurantOut } from "@/lib/types";
+import type {
+  DishOut,
+  OrderOut,
+  OrderPreviewOut,
+  RestaurantOut,
+} from "@/lib/types";
 
 const SUGGESTED_PROMPTS = [
   "Find spicy veg dishes under ₹300 in 30 mins",
@@ -187,6 +192,7 @@ export function ChatWorkspace() {
               }
               let restaurants = curr.restaurants;
               let dishes = curr.dishes;
+              let trackedOrder = curr.trackedOrder;
               if (
                 evt.tool === "search_restaurants" &&
                 evt.data &&
@@ -201,7 +207,15 @@ export function ChatWorkspace() {
               ) {
                 dishes = evt.data.dishes as DishOut[];
               }
-              return { ...curr, tools, restaurants, dishes };
+              if (
+                (evt.tool === "track_order" || evt.tool === "place_order") &&
+                evt.data &&
+                typeof evt.data.order_id === "string" &&
+                typeof evt.data.status === "string"
+              ) {
+                trackedOrder = evt.data as unknown as OrderOut;
+              }
+              return { ...curr, tools, restaurants, dishes, trackedOrder };
             });
           } else if (evt.type === "cart_updated") {
             void refreshCart();
@@ -210,6 +224,16 @@ export function ChatWorkspace() {
             updateAssistant((curr) => ({ ...curr, preview: previewObj }));
             setExternalPreview(previewObj);
           } else if (evt.type === "order_placed") {
+            if (
+              evt.order &&
+              typeof evt.order === "object" &&
+              typeof (evt.order as Record<string, unknown>).order_id === "string"
+            ) {
+              updateAssistant((curr) => ({
+                ...curr,
+                trackedOrder: evt.order as unknown as OrderOut,
+              }));
+            }
             void refreshCart();
           } else if (evt.type === "confirmation_required") {
             updateAssistant((curr) => ({

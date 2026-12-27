@@ -100,8 +100,8 @@ test.describe("Phase 7 Task 2 — Restaurant Discovery, Menu Safety & Order Trac
     await page.waitForURL(`**/orders/${orderBody.order_id}`);
 
     await expect(page.getByText("Order Placed", { exact: true })).toBeVisible();
-    await expect(page.getByText("Accepted by Kitchen")).toBeVisible();
-    await expect(page.getByText("Preparing Food")).toBeVisible();
+    await expect(page.getByText("Restaurant Accepted")).toBeVisible();
+    await expect(page.getByText("Preparing Your Food")).toBeVisible();
     await expect(page.getByText("Out for Delivery")).toBeVisible();
     await expect(page.getByText("Delivered")).toBeVisible();
 

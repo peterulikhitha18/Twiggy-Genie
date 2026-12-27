@@ -26,6 +26,9 @@ export default function OrderDetailPage() {
   const router = useRouter();
 
   const [order, setOrder] = useState<OrderOut | null>(null);
+  const [restaurantName, setRestaurantName] = useState<string | undefined>(
+    undefined
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -44,6 +47,12 @@ export default function OrderDetailPage() {
       try {
         const data = await apiClient.getOrder(authToken, orderId);
         setOrder(data);
+        if (data.restaurant_id) {
+          apiClient
+            .getRestaurantMenu(authToken, data.restaurant_id)
+            .then((menu) => setRestaurantName(menu.restaurant.name))
+            .catch(() => {});
+        }
       } catch (err) {
         setError(
           err instanceof ApiError ? err.message : "Failed to load order."
@@ -138,6 +147,7 @@ export default function OrderDetailPage() {
         <>
           <OrderTrackerTimeline
             order={order}
+            restaurantName={restaurantName}
             cancelling={cancelling}
             cancelError={cancelError}
             onCancelOrder={handleCancelOrder}
@@ -216,6 +226,20 @@ export default function OrderDetailPage() {
             </Card>
           </div>
         </>
+      ) : !error ? (
+        <Card>
+          <CardContent className="p-8 text-center space-y-3">
+            <h2 className="font-heading text-lg font-semibold text-[#1F2937]">
+              Order not found
+            </h2>
+            <p className="text-sm text-[#57534E]">
+              This order may not exist or does not belong to your account.
+            </p>
+            <Button variant="primary" size="sm" asChild>
+              <Link href="/orders">Back to Orders</Link>
+            </Button>
+          </CardContent>
+        </Card>
       ) : null}
     </div>
   );

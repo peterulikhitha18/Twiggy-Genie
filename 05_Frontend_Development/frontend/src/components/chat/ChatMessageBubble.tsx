@@ -5,8 +5,11 @@ import Link from "next/link";
 import {
   AlertCircle,
   AlertTriangle,
+  CheckCircle2,
+  Circle,
   Clock,
   ExternalLink,
+  Loader2,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -14,17 +17,32 @@ import {
   Square,
   Star,
   Volume2,
+  XCircle,
 } from "lucide-react";
 
 import { SafetyBadge, VegIndicator } from "@/components/DishCard";
+import { FoodVisual } from "@/components/FoodVisual";
 import {
   MCPToolActivityPill,
   type ToolActivityItem,
 } from "@/components/chat/MCPToolActivityPill";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { DishOut, OrderPreviewOut, RestaurantOut } from "@/lib/types";
+import type {
+  DishOut,
+  OrderOut,
+  OrderPreviewOut,
+  RestaurantOut,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+const CHAT_ORDER_STAGES = [
+  { key: "PLACED", label: "Order Placed" },
+  { key: "ACCEPTED", label: "Restaurant Accepted" },
+  { key: "PREPARING", label: "Preparing Your Food" },
+  { key: "OUT_FOR_DELIVERY", label: "Out for Delivery" },
+  { key: "DELIVERED", label: "Delivered" },
+] as const;
 
 export interface ChatUIMessage {
   id: string;
@@ -35,6 +53,7 @@ export interface ChatUIMessage {
   restaurants?: RestaurantOut[];
   dishes?: DishOut[];
   preview?: OrderPreviewOut;
+  trackedOrder?: OrderOut;
   error?: string;
 }
 
@@ -142,6 +161,11 @@ export function ChatMessageBubble({
                 key={r.id}
                 className="rounded-xl border border-[#E8DFD1] bg-[#FBF8F3] p-3 text-xs space-y-2"
               >
+                <FoodVisual
+                  name={r.name}
+                  cuisine={r.cuisine}
+                  className="h-24 w-full"
+                />
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-semibold text-[#1F2937] text-sm">
@@ -188,13 +212,25 @@ export function ChatMessageBubble({
                   key={d.id}
                   className="rounded-xl border border-[#E8DFD1] bg-[#FBF8F3] p-3 text-xs space-y-2"
                 >
+                  <FoodVisual name={d.name} className="h-24 w-full" />
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-1">
                       <p className="font-semibold text-[#1F2937] text-sm">
                         {d.name}
                       </p>
+                      <p className="text-[11px] text-[#78716C]">
+                        Restaurant {d.restaurant_id} ·{" "}
+                        <span className="inline-flex items-center gap-0.5 text-[#1F2937] font-medium">
+                          <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                          {d.rating.toFixed(1)}
+                        </span>{" "}
+                        · {d.prep_minutes}m prep
+                      </p>
                       <div className="flex flex-wrap gap-1">
                         <VegIndicator vegType={d.veg_type} />
+                        {d.jain_friendly && (
+                          <Badge variant="safe">Jain</Badge>
+                        )}
                         <SafetyBadge status={d.safety_status} />
                       </div>
                     </div>
@@ -255,6 +291,89 @@ export function ChatMessageBubble({
             </Button>
           </div>
         )}
+
+        {message.trackedOrder && (() => {
+          const order = message.trackedOrder;
+          const isCancelled = order.status === "CANCELLED";
+          const currentIdx = CHAT_ORDER_STAGES.findIndex(
+            (s) => s.key === order.status
+          );
+          return (
+            <div className="rounded-xl border border-[#E8DFD1] bg-[#FBF8F3] p-3.5 text-xs space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-[#1F2937]">
+                      Order #{order.order_id.slice(0, 8)}
+                    </span>
+                    <Badge
+                      variant={
+                        isCancelled
+                          ? "danger"
+                          : order.status === "DELIVERED"
+                            ? "safe"
+                            : "info"
+                      }
+                    >
+                      {order.status}
+                    </Badge>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-[#57534E]">
+                    Restaurant {order.restaurant_id} · ETA{" "}
+                    {order.estimated_eta_minutes} mins
+                  </p>
+                </div>
+                <Button variant="secondary" size="sm" asChild>
+                  <Link href={`/orders/${order.order_id}`}>
+                    Track Live
+                    <ExternalLink className="h-3 w-3" />
+                  </Link>
+                </Button>
+              </div>
+
+              {isCancelled ? (
+                <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-[#FEE2E2] px-2.5 py-2 text-[#B91C1C]">
+                  <XCircle className="h-4 w-4 shrink-0" />
+                  <span className="font-medium">This order has been cancelled.</span>
+                </div>
+              ) : (
+                <ol
+                  className="grid gap-1.5 sm:grid-cols-5"
+                  aria-label="Chat order stages"
+                >
+                  {CHAT_ORDER_STAGES.map((stage, idx) => {
+                    const completed =
+                      currentIdx > idx || order.status === "DELIVERED";
+                    const active =
+                      currentIdx === idx && order.status !== "DELIVERED";
+                    return (
+                      <li
+                        key={stage.key}
+                        className={cn(
+                          "flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-medium",
+                          completed
+                            ? "border-green-200 bg-[#DCFCE7]/70 text-[#15803D]"
+                            : active
+                              ? "border-[#F97316] bg-[#FFF7ED] text-[#EA580C]"
+                              : "border-[#E8DFD1] bg-white text-[#78716C]"
+                        )}
+                      >
+                        {completed ? (
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                        ) : active ? (
+                          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                        ) : (
+                          <Circle className="h-3.5 w-3.5 shrink-0" />
+                        )}
+                        <span className="truncate">{stage.label}</span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </div>
+          );
+        })()}
 
         {message.error && (
           <div

@@ -27,14 +27,15 @@ import { cn } from "@/lib/utils";
 
 const ORDER_STAGES = [
   { key: "PLACED", label: "Order Placed" },
-  { key: "ACCEPTED", label: "Accepted by Kitchen" },
-  { key: "PREPARING", label: "Preparing Food" },
+  { key: "ACCEPTED", label: "Restaurant Accepted" },
+  { key: "PREPARING", label: "Preparing Your Food" },
   { key: "OUT_FOR_DELIVERY", label: "Out for Delivery" },
   { key: "DELIVERED", label: "Delivered" },
 ] as const;
 
 interface OrderTrackerTimelineProps {
   order: OrderOut;
+  restaurantName?: string;
   cancelling: boolean;
   cancelError: string | null;
   onCancelOrder: (reason: string) => Promise<void>;
@@ -42,6 +43,7 @@ interface OrderTrackerTimelineProps {
 
 export function OrderTrackerTimeline({
   order,
+  restaurantName,
   cancelling,
   cancelError,
   onCancelOrder,
@@ -64,7 +66,7 @@ export function OrderTrackerTimeline({
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <CardTitle>Order Status</CardTitle>
             {isCancelled ? (
               <Badge variant="danger">CANCELLED</Badge>
@@ -74,9 +76,19 @@ export function OrderTrackerTimeline({
               <Badge variant="info">{order.status}</Badge>
             )}
           </div>
+          <p className="mt-1 text-xs font-medium text-[#1F2937]">
+            {restaurantName || `Restaurant ${order.restaurant_id}`} ·{" "}
+            <span className="font-mono text-[#78716C]">
+              #{order.order_id.slice(0, 8)}
+            </span>
+          </p>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-[#57534E] tabular-nums">
             <Clock className="h-3.5 w-3.5 text-[#F97316]" />
-            Estimated Delivery: {order.estimated_eta_minutes} mins
+            {order.status === "DELIVERED"
+              ? "Order delivered"
+              : isCancelled
+                ? "Order cancelled"
+                : `Estimated Delivery: ${order.estimated_eta_minutes} mins`}
           </p>
         </div>
 
@@ -173,16 +185,24 @@ export function OrderTrackerTimeline({
             {ORDER_STAGES.map((stage, idx) => {
               const completed = currentIdx > idx || order.status === "DELIVERED";
               const active = currentIdx === idx && order.status !== "DELIVERED";
+              const stateLabel = completed
+                ? "Completed"
+                : active
+                  ? "In Progress"
+                  : "Upcoming";
               return (
                 <li
                   key={stage.key}
                   aria-current={active ? "step" : undefined}
+                  data-stage-state={
+                    completed ? "completed" : active ? "current" : "upcoming"
+                  }
                   className={cn(
                     "rounded-xl border p-3 transition-colors",
                     completed
                       ? "border-green-200 bg-[#DCFCE7]/60 text-[#15803D]"
                       : active
-                        ? "border-[#F97316] bg-[#FFF7ED] text-[#EA580C]"
+                        ? "border-[#F97316] bg-[#FFF7ED] text-[#EA580C] shadow-[0_1px_4px_rgba(249,115,22,0.16)]"
                         : "border-[#E8DFD1] bg-[#FBF8F3] text-[#78716C]"
                   )}
                 >
@@ -196,6 +216,9 @@ export function OrderTrackerTimeline({
                     )}
                     <span>{stage.label}</span>
                   </div>
+                  <p className="mt-1 text-[10px] font-medium opacity-80">
+                    {stateLabel}
+                  </p>
                 </li>
               );
             })}
