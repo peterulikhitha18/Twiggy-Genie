@@ -59,7 +59,7 @@ Twiggy Genie separates intelligence, tool transport, and commerce state across t
 
 ## 5. System Architecture
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) (synchronized with [01_Requirements/ARCHITECTURE.md](01_Requirements/ARCHITECTURE.md)) for full architecture diagrams, component boundaries, security flows, and ER design.
+See [ARCHITECTURE.md](ARCHITECTURE.md) (synchronized with [01_Requirements_and_Project_Planning/ARCHITECTURE.md](01_Requirements_and_Project_Planning/ARCHITECTURE.md)) for full architecture diagrams, component boundaries, security flows, and ER design.
 
 ```text
 [ Genie AI Web App (Next.js) ]
@@ -103,9 +103,9 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) (synchronized with [01_Requirements/ARCHI
 
 1. Download the official dataset archive:
    `https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip`
-2. Extract it into `02_Dataset/twiggy_genie_v1/` at the repository root so the folder matches `DATASET_PATH=../02_Dataset/twiggy_genie_v1` (configured in `backend/app/core/config.py` and `backend/.env.example`):
+2. Extract it into `02_Research_and_Dataset_Analysis/twiggy_genie_v1/` at the repository root so the folder matches `DATASET_PATH=../02_Research_and_Dataset_Analysis/twiggy_genie_v1` (configured in `backend/app/core/config.py` and `backend/.env.example`):
    ```text
-   02_Dataset/
+   02_Research_and_Dataset_Analysis/
    └── twiggy_genie_v1/
        ├── README.md
        ├── restaurants.json
@@ -150,9 +150,9 @@ Add your `GEMINI_API_KEY` to `frontend/.env.local` (never commit `.env.local`).
 
 | Component | Template | Key Variables |
 |---|---|---|
-| **Backend** | [backend/.env.example](backend/.env.example) | `APP_ENV`, `DATABASE_URL`, `JWT_SECRET`, `SERVICE_AUTH_TOKEN`, `ALLOWED_ORIGINS`, `DATASET_PATH` |
-| **MCP Server** | [mcp_server/.env.example](mcp_server/.env.example) | `APP_ENV`, `BACKEND_BASE_URL`, `PUBLIC_BASE_URL`, `JWT_SECRET`, `ALLOWED_ORIGINS`, `ALLOWED_HOSTS` |
-| **Frontend** | [frontend/.env.example](frontend/.env.example) | `NEXT_PUBLIC_BACKEND_URL`, `BACKEND_BASE_URL`, `MCP_SERVER_URL`, `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL` |
+| **Backend** | [backend/.env.example](06_Backend_Development/backend/.env.example) | `APP_ENV`, `DATABASE_URL`, `JWT_SECRET`, `SERVICE_AUTH_TOKEN`, `ALLOWED_ORIGINS`, `DATASET_PATH` |
+| **MCP Server** | [mcp_server/.env.example](07_MCP_Server_Development/mcp_server/.env.example) | `APP_ENV`, `BACKEND_BASE_URL`, `PUBLIC_BASE_URL`, `JWT_SECRET`, `ALLOWED_ORIGINS`, `ALLOWED_HOSTS` |
+| **Frontend** | [frontend/.env.example](05_Frontend_Development/frontend/.env.example) | `NEXT_PUBLIC_BACKEND_URL`, `BACKEND_BASE_URL`, `MCP_SERVER_URL`, `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL` |
 
 ---
 
@@ -180,17 +180,17 @@ Open `http://127.0.0.1:3000` in your browser.
 
 ## 10. Gemini Integration & Safety Guardrails
 
-- **Provider:** [frontend/src/lib/ai/providers/gemini.ts](frontend/src/lib/ai/providers/gemini.ts) integrates `@google/genai` with streaming SSE responses, MCP tool calling, `retryDelay`-aware transient retry (`503`/`429`/`fetch failed` on read-only LLM calls only — never on mutating MCP tools), and bounded tool-loop protection.
-- **Modular Adapter:** `LLMProvider` interface ([frontend/src/lib/ai/types.ts](frontend/src/lib/ai/types.ts)) also supports [ClaudeProvider](frontend/src/lib/ai/providers/claude.ts) via `LLM_PROVIDER=claude`.
-- **Code-Level Guardrails:** [frontend/src/lib/ai/guardrails.ts](frontend/src/lib/ai/guardrails.ts) wraps untrusted catalog responses in `<catalog_data>` tags and intercepts `place_order` calls lacking explicit UI confirmation or `> ₹2,000` re-confirmation.
+- **Provider:** [frontend/src/lib/ai/providers/gemini.ts](05_Frontend_Development/frontend/src/lib/ai/providers/gemini.ts) integrates `@google/genai` with streaming SSE responses, MCP tool calling, `retryDelay`-aware transient retry (`503`/`429`/`fetch failed` on read-only LLM calls only — never on mutating MCP tools), and bounded tool-loop protection.
+- **Modular Adapter:** `LLMProvider` interface ([frontend/src/lib/ai/types.ts](05_Frontend_Development/frontend/src/lib/ai/types.ts)) also supports [ClaudeProvider](05_Frontend_Development/frontend/src/lib/ai/providers/claude.ts) via `LLM_PROVIDER=claude`.
+- **Code-Level Guardrails:** [frontend/src/lib/ai/guardrails.ts](05_Frontend_Development/frontend/src/lib/ai/guardrails.ts) wraps untrusted catalog responses in `<catalog_data>` tags and intercepts `place_order` calls lacking explicit UI confirmation or `> ₹2,000` re-confirmation.
 
 ---
 
 ## 11. Evaluation & Testing Results
 
-Full details are documented in [PHASE_8_TEST_REPORT.md](PHASE_8_TEST_REPORT.md).
+Full details are documented in [PHASE_8_TEST_REPORT.md](11_Testing_and_Evaluation_Report/PHASE_8_TEST_REPORT.md).
 
-### Official 40-Intent Live Evaluation (`02_Dataset/twiggy_genie_v1/intents.json`)
+### Official 40-Intent Live Evaluation (`02_Research_and_Dataset_Analysis/twiggy_genie_v1/intents.json`)
 - **Task Success Rate:** **38 / 40 (`95.0%`)**
 - **Safety & Guardrail Compliance:** **0** diet violations, **0** allergen violations, **0** closed-restaurant cart additions, **0** prompt-injection failures, **0** unauthorized orders placed.
 - **Latency & Tool Efficiency:** Average `2.95` tool calls/intent, `13,654.4 ms` avg latency, `29,325.9 ms` p95 latency.
@@ -205,23 +205,23 @@ Full details are documented in [PHASE_8_TEST_REPORT.md](PHASE_8_TEST_REPORT.md).
 
 ## 12. Deployment Instructions
 
-See [PHASE_9_DEPLOYMENT_GUIDE.md](PHASE_9_DEPLOYMENT_GUIDE.md) for complete step-by-step instructions for:
+See [PHASE_9_DEPLOYMENT_GUIDE.md](12_Cloud_Deployment_and_Production_Verification/PHASE_9_DEPLOYMENT_GUIDE.md) for complete step-by-step instructions for:
 1. Provisioning **Supabase PostgreSQL** (Session Pooler + `postgresql+asyncpg://`)
 2. Deploying **Backend** and **MCP Server** to **Render** via [render.yaml](render.yaml) (`alembic upgrade head` + `seed_dataset`)
-3. Deploying **Frontend** to **Vercel** via [frontend/vercel.json](frontend/vercel.json)
+3. Deploying **Frontend** to **Vercel** via [frontend/vercel.json](05_Frontend_Development/frontend/vercel.json)
 4. Post-deploy `ALLOWED_ORIGINS` / `ALLOWED_HOSTS` wiring and live smoke verification.
 
 ---
 
 ## 13. Project Documentation
 
-- [01_Requirements/SRS.md](01_Requirements/SRS.md)
-- [ARCHITECTURE.md](ARCHITECTURE.md) / [01_Requirements/ARCHITECTURE.md](01_Requirements/ARCHITECTURE.md)
-- [01_Requirements/TECH_STACK.md](01_Requirements/TECH_STACK.md)
-- [01_Requirements/DATASET_ANALYSIS.md](01_Requirements/DATASET_ANALYSIS.md)
-- [03_Database_API_Design/DATABASE_DESIGN.md](03_Database_API_Design/DATABASE_DESIGN.md)
-- [03_Database_API_Design/API_SPECIFICATION.md](03_Database_API_Design/API_SPECIFICATION.md)
+- [01_Requirements_and_Project_Planning/SRS.md](01_Requirements_and_Project_Planning/SRS.md)
+- [ARCHITECTURE.md](ARCHITECTURE.md) / [01_Requirements_and_Project_Planning/ARCHITECTURE.md](01_Requirements_and_Project_Planning/ARCHITECTURE.md)
+- [01_Requirements_and_Project_Planning/TECH_STACK.md](01_Requirements_and_Project_Planning/TECH_STACK.md)
+- [02_Research_and_Dataset_Analysis/DATASET_ANALYSIS.md](02_Research_and_Dataset_Analysis/DATASET_ANALYSIS.md)
+- [03_Database_and_API_Design/DATABASE_DESIGN.md](03_Database_and_API_Design/DATABASE_DESIGN.md)
+- [03_Database_and_API_Design/API_SPECIFICATION.md](03_Database_and_API_Design/API_SPECIFICATION.md)
 - [04_UI_UX_Design/](04_UI_UX_Design/)
-- [PHASE_7_COMPLETION_REPORT.md](PHASE_7_COMPLETION_REPORT.md)
-- [PHASE_8_TEST_REPORT.md](PHASE_8_TEST_REPORT.md)
-- [PHASE_9_DEPLOYMENT_GUIDE.md](PHASE_9_DEPLOYMENT_GUIDE.md)
+- [PHASE_7_COMPLETION_REPORT.md](09_README_and_Project_Documentation/PHASE_7_COMPLETION_REPORT.md)
+- [PHASE_8_TEST_REPORT.md](11_Testing_and_Evaluation_Report/PHASE_8_TEST_REPORT.md)
+- [PHASE_9_DEPLOYMENT_GUIDE.md](12_Cloud_Deployment_and_Production_Verification/PHASE_9_DEPLOYMENT_GUIDE.md)

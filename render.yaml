@@ -3,7 +3,7 @@ services:
     name: twiggy-genie-backend
     runtime: python
     plan: free
-    rootDir: backend
+    rootDir: 06_Backend_Development/backend
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
@@ -25,7 +25,7 @@ services:
       - key: ALLOWED_ORIGINS
         sync: false
       - key: DATASET_PATH
-        value: ../02_Dataset/twiggy_genie_v1
+        value: ../../02_Research_and_Dataset_Analysis/twiggy_genie_v1
       - key: DELIVERY_FEE_PAISE
         value: "3000"
       - key: GST_RATE
@@ -37,7 +37,7 @@ services:
     name: twiggy-genie-mcp
     runtime: python
     plan: free
-    rootDir: mcp_server
+    rootDir: 07_MCP_Server_Development/mcp_server
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health

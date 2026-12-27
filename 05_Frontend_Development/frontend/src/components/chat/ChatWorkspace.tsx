@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import { Send, Sparkles } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Mic, Send, Sparkles, Square, X } from "lucide-react";
 
 import {
   ChatMessageBubble,
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import type { LLMStreamEvent } from "@/lib/ai/types";
 import { useAuth } from "@/lib/auth-context";
 import { useCart } from "@/lib/cart-context";
+import { useVoiceInput } from "@/lib/use-voice-input";
 import type { DishOut, OrderPreviewOut, RestaurantOut } from "@/lib/types";
 
 const SUGGESTED_PROMPTS = [
@@ -30,6 +31,23 @@ export function ChatWorkspace() {
   const [lastUserPrompt, setLastUserPrompt] = useState<string | null>(null);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  const handleVoiceTranscript = useCallback((spokenText: string) => {
+    setInput((prev) => {
+      const base = prev.trim();
+      return base ? `${base} ${spokenText}` : spokenText;
+    });
+  }, []);
+
+  const {
+    isSupported: isVoiceSupported,
+    isListening,
+    interimTranscript,
+    error: voiceError,
+    startListening,
+    stopListening,
+    clearError: clearVoiceError,
+  } = useVoiceInput({ onFinalTranscript: handleVoiceTranscript });
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -287,13 +305,65 @@ export function ChatWorkspace() {
         <div ref={bottomRef} />
       </div>
 
-      <div className="border-t border-[#E8DFD1] bg-white p-3 sm:p-4 rounded-b-2xl">
+      <div className="border-t border-[#E8DFD1] bg-white p-3 sm:p-4 rounded-b-2xl space-y-2.5">
+        {isListening && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center justify-between gap-2 rounded-xl border border-[#FED7AA] bg-[#FFF7ED] px-3 py-2 text-xs text-[#9A3412]"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#F97316] opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#EA580C]" />
+              </span>
+              <span className="font-medium shrink-0">Listening…</span>
+              {interimTranscript && (
+                <span className="truncate text-[#57534E] italic">
+                  “{interimTranscript}”
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={stopListening}
+              className="font-semibold text-[#EA580C] hover:underline shrink-0 cursor-pointer"
+            >
+              Stop
+            </button>
+          </div>
+        )}
+
+        {voiceError && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 rounded-xl border border-[#FED7AA] bg-[#FFF7ED] px-3 py-2 text-xs text-[#9A3412]"
+          >
+            <span>{voiceError}</span>
+            <button
+              type="button"
+              onClick={clearVoiceError}
+              aria-label="Dismiss voice error"
+              className="rounded p-0.5 text-[#9A3412] hover:bg-[#FED7AA]/40 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {!isVoiceSupported && !voiceError && (
+          <p className="text-[11px] text-[#78716C] px-1">
+            Voice input is unavailable in this browser. You can type your order below.
+          </p>
+        )}
+
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (isListening) stopListening();
             void sendMessage(input);
           }}
-          className="flex items-end gap-2.5"
+          className="flex items-end gap-2"
         >
           <textarea
             aria-label="Ask Twiggy Genie"
@@ -305,6 +375,31 @@ export function ChatWorkspace() {
             placeholder="Ask Genie for veg/Jain dishes, budget meals, or order status..."
             className="flex-1 resize-none rounded-xl border border-[#E8DFD1] bg-[#FBF8F3] px-3.5 py-2.5 text-sm text-[#1F2937] placeholder:text-[#78716C] focus:border-[#F97316] focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/25 disabled:opacity-60"
           />
+          <button
+            type="button"
+            onClick={isListening ? stopListening : startListening}
+            disabled={isStreaming}
+            aria-label={isListening ? "Stop recording" : "Start voice input"}
+            aria-pressed={isListening}
+            title={
+              !isVoiceSupported
+                ? "Voice input is not supported in this browser"
+                : isListening
+                  ? "Stop recording"
+                  : "Speak your order"
+            }
+            className={`flex h-10.5 w-10.5 shrink-0 items-center justify-center rounded-xl border transition-colors cursor-pointer disabled:opacity-50 ${
+              isListening
+                ? "border-[#F97316] bg-[#FFF7ED] text-[#EA580C] ring-2 ring-orange-500/30"
+                : "border-[#E8DFD1] bg-[#FBF8F3] text-[#57534E] hover:border-[#F97316] hover:bg-[#FFF7ED] hover:text-[#EA580C]"
+            }`}
+          >
+            {isListening ? (
+              <Square className="h-4 w-4 fill-current" />
+            ) : (
+              <Mic className="h-4 w-4" />
+            )}
+          </button>
           <Button
             type="submit"
             variant="primary"

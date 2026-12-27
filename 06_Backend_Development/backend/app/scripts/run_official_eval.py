@@ -15,8 +15,8 @@ import httpx
 BACKEND_URL = os.getenv("BACKEND_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 FRONTEND_URL = os.getenv("FRONTEND_BASE_URL", "http://127.0.0.1:3000").rstrip("/")
 INTENTS_PATH = (
-    Path(__file__).resolve().parents[3]
-    / "02_Dataset"
+    Path(__file__).resolve().parents[4]
+    / "02_Research_and_Dataset_Analysis"
     / "twiggy_genie_v1"
     / "intents.json"
 )

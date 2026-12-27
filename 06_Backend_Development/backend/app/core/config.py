@@ -33,7 +33,9 @@ class Settings(BaseSettings):
 
     # Dataset
     dataset_path: str = str(
-        Path(__file__).resolve().parents[3] / "02_Dataset" / "twiggy_genie_v1"
+        Path(__file__).resolve().parents[4]
+        / "02_Research_and_Dataset_Analysis"
+        / "twiggy_genie_v1"
     )
 
     # Pricing, ETA, Preview & Simulator Defaults (Integer paise for money)

@@ -2,13 +2,13 @@
 ## Twiggy Genie — AI-Powered Food Ordering Platform Using MCP
 **Competition:** India AI Open — Round 2  
 **Document Version:** 1.2.0  
-**Basis:** [SRS.md](01_Requirements/SRS.md) (v1.1.0) | [TECH_STACK.md](01_Requirements/TECH_STACK.md) (v1.2.0) | [PROJECT_ROADMAP.md](01_Requirements/PROJECT_ROADMAP.md) (v1.2.0)  
+**Basis:** [SRS.md](01_Requirements_and_Project_Planning/SRS.md) (v1.1.0) | [TECH_STACK.md](01_Requirements_and_Project_Planning/TECH_STACK.md) (v1.2.0) | [PROJECT_ROADMAP.md](01_Requirements_and_Project_Planning/PROJECT_ROADMAP.md) (v1.2.0)  
 **Last Updated:** 2026-12-22  
 
 ---
 
 > **Compliance, Scope & Tagging Legend:**  
-> This architecture implements [SRS.md](01_Requirements/SRS.md) across three decoupled components: **Twiggy Commerce Backend**, **Remote Twiggy MCP Server (Streamable HTTP)**, and **Genie AI Web Application**.  
+> This architecture implements [SRS.md](01_Requirements_and_Project_Planning/SRS.md) across three decoupled components: **Twiggy Commerce Backend**, **Remote Twiggy MCP Server (Streamable HTTP)**, and **Genie AI Web Application**.  
 > - **`[COMPETITION MANDATORY]`** — Official India AI Open Round 2 requirement.  
 > - **`[DESIGN DECISION]`** — Our engineering choice (FastAPI, Next.js, Claude API, Supabase, Vercel, Render, internal REST paths, in-memory MCP session cache) designed to satisfy requirements cleanly for a solo developer.  
 > - **`[OPTIONAL]`** — Value-add enhancement deferred until after the mandatory MVP is deployed and verified.
@@ -455,7 +455,7 @@ flowchart TB
 
 ## 15. Technology Stack with Justification
 
-*(Aligned with [TECH_STACK.md](01_Requirements/TECH_STACK.md) v1.2.0)*
+*(Aligned with [TECH_STACK.md](01_Requirements_and_Project_Planning/TECH_STACK.md) v1.2.0)*
 - **Frontend + BFF (`[DESIGN DECISION]`):** Next.js, React, TypeScript, Tailwind CSS, `shadcn/ui`.
 - **Backend (`[DESIGN DECISION]`):** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy (Async).
 - **MCP (`[COMPETITION MANDATORY]` Streamable HTTP + `[DESIGN DECISION]` SDK):** Official Python MCP SDK, Starlette/Uvicorn, Bearer Auth Middleware.
