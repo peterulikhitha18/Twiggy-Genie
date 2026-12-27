@@ -146,4 +146,23 @@ All four regression suites were executed in full after the final Phase 8 code ed
 2. **Intent #39 (`"make it two"`, Delhi, veg):**
    - **Reason:** `HTTP_TRANSPORT_ERROR: The read operation timed out` (`153,460.0 ms`, 0 tool calls), which also triggered `Expected clarifying question ('?'), none found.` The `120s` client HTTP read timeout elapsed while waiting on the Vercel `/api/chat` response stream.
 
+---
+
+## 8. Post-Deployment Feature Additions & Latest Regression Verification
+
+**Date:** 2026-12-27  
+After cloud deployment, five frontend UX enhancements were implemented without modifying backend business logic, database models, or the 8 official MCP tools:
+1. **Voice Input (`use-voice-input.ts`, `ChatWorkspace.tsx`):** Web Speech API (`SpeechRecognition`) microphone input, listening animation, editable transcript, permission/unsupported-browser handling.
+2. **AI Voice Responses (`use-speech-synthesis.ts`, `ChatMessageBubble.tsx`):** Per-message `SpeechSynthesis` play/stop speaker control.
+3. **Smart Suggested Prompts (`ChatWorkspace.tsx`):** `SMART_PROMPT_CHIPS` for vegetarian restaurants, Jain food, budget `< ₹250`, restaurant discovery, and order tracking.
+4. **Live Order Tracking Timeline (`OrderTrackerTimeline.tsx`, `orders/[id]/page.tsx`, `ChatMessageBubble.tsx`):** Exact 5-stage labels (**Order Placed**, **Restaurant Accepted**, **Preparing Your Food**, **Out for Delivery**, **Delivered**), `CANCELLED` handling, restaurant name, order ID, ETA, and inline chat tracking cards with **Track Live** link.
+5. **Food Recommendation Illustrations (`FoodVisual.tsx`, `public/food/*.svg`, `RestaurantCard.tsx`, `DishCard.tsx`, `ChatMessageBubble.tsx`):** Verified local SVG cuisine/dish visuals with warm cream/orange fallback placeholders (`data-food-fallback="true"`).
+
+### Latest Verified Regression Checks
+| Check | Command / Runner | Result |
+|---|---|---|
+| **TypeScript Check** | `npx tsc --noEmit` (in `05_Frontend_Development/frontend`) | **0 errors** |
+| **Production Build** | `npm run build` (in `05_Frontend_Development/frontend`) | **Passed (`13/13` routes)** |
+| **Complete Playwright E2E Suite** | `verify_task4.ps1` (against live FastAPI `8000`, MCP `8001`, Next.js `3000`) | **22 passed, 0 failed (`22.5s`)** |
+
 

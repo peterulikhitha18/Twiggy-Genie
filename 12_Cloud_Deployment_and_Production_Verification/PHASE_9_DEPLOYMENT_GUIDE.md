@@ -1,10 +1,10 @@
 # Phase 9 — Production Deployment Guide (Twiggy Genie)
 
 **Architecture:**
-- **Database:** Supabase PostgreSQL (managed PostgreSQL)
-- **Commerce Backend:** FastAPI on Render (`twiggy-genie-backend`)
-- **Remote MCP Server:** Starlette + Official Python MCP SDK (Streamable HTTP `/mcp`) on Render (`twiggy-genie-mcp`)
-- **Genie AI Web App:** Next.js App Router on Vercel (`frontend/`)
+- **Database:** Neon PostgreSQL (`neondb`, live production — migrated from initial Supabase setup)
+- **Commerce Backend:** FastAPI on Render (`twiggy-genie-backend`, `rootDir: 06_Backend_Development/backend`)
+- **Remote MCP Server:** Starlette + Official Python MCP SDK (Streamable HTTP `/mcp`) on Render (`twiggy-genie-mcp`, `rootDir: 07_MCP_Server_Development/mcp_server`)
+- **Genie AI Web App:** Next.js App Router on Vercel (`05_Frontend_Development/frontend`)
 
 > **Security Rule:** Never commit `.env`, `.env.local`, database passwords, `JWT_SECRET`, or `GEMINI_API_KEY` to GitHub. `.gitignore` already excludes `.env` and `.env.*` (except `.env.example`).
 

@@ -1,17 +1,17 @@
 # System Architecture Document
 ## Twiggy Genie — AI-Powered Food Ordering Platform Using MCP
 **Competition:** India AI Open — Round 2  
-**Document Version:** 1.2.0  
+**Document Version:** 1.3.0  
 **Basis:** [SRS.md](01_Requirements_and_Project_Planning/SRS.md) (v1.1.0) | [TECH_STACK.md](01_Requirements_and_Project_Planning/TECH_STACK.md) (v1.2.0) | [PROJECT_ROADMAP.md](01_Requirements_and_Project_Planning/PROJECT_ROADMAP.md) (v1.2.0)  
-**Last Updated:** 2026-12-22  
+**Last Updated:** 2026-12-27  
 
 ---
 
-> **Compliance, Scope & Tagging Legend:**  
+> **Compliance, Scope & Design-to-Production Evolution:**  
 > This architecture implements [SRS.md](01_Requirements_and_Project_Planning/SRS.md) across three decoupled components: **Twiggy Commerce Backend**, **Remote Twiggy MCP Server (Streamable HTTP)**, and **Genie AI Web Application**.  
 > - **`[COMPETITION MANDATORY]`** — Official India AI Open Round 2 requirement.  
-> - **`[DESIGN DECISION]`** — Our engineering choice (FastAPI, Next.js, Claude API, Supabase, Vercel, Render, internal REST paths, in-memory MCP session cache) designed to satisfy requirements cleanly for a solo developer.  
-> - **`[OPTIONAL]`** — Value-add enhancement deferred until after the mandatory MVP is deployed and verified.
+> - **`[DESIGN DECISION]`** — Engineering choice. Where the final deployed production system evolved from the initial Phase 1 plan (**Supabase → Neon PostgreSQL**, **Claude primary → Google Gemini `gemini-3.5-flash-lite` primary with Claude optional fallback**, and **formerly optional UX features now implemented**), both the original decision and final production state are explicitly noted.  
+> - **`[IMPLEMENTED]`** — Capabilities originally scoped as `[OPTIONAL]` in Phase 1 that are now implemented, tested, and deployed.
 
 ---
 
@@ -41,21 +41,21 @@ Twiggy Genie separates **conversational AI orchestration**, **protocol adaptatio
 
 ```mermaid
 flowchart LR
-    U["Customer Browser"] -->|HTTPS + SSE| UI["Genie AI Web Application (Vercel)"]
-    UI -->|HTTPS Chat API| ORCH["AI Orchestrator / MCP Client (Next.js BFF)"]
-    ORCH -->|LLM API| LLM["Claude API / Modular LLM Adapter"]
+    U["Customer Browser"] -->|HTTPS + SSE| UI["Genie AI Web App (Vercel)"]
+    UI -->|HTTPS /api/chat| ORCH["AI Orchestrator / MCP Client (Next.js BFF)"]
+    ORCH -->|LLM API| LLM["Google Gemini (gemini-3.5-flash-lite) / Claude Optional"]
     ORCH -->|MCP Streamable HTTP /mcp| MCP["Remote Twiggy MCP Server (Render)"]
-    EVAL["Eval Script (25-40 Intents)"] -->|POST /api/eval/token| BE["Twiggy Commerce Backend (Render)"]
+    EVAL["Eval Script (40 Official Intents)"] -->|POST /api/eval/token| BE["Twiggy Commerce Backend (Render)"]
     EVAL -->|MCP /mcp + Bearer Token| MCP
-    MCP -->|Internal REST + Bearer/User Context| BE
-    BE -->|Async SQL over SSL| DB[("Supabase PostgreSQL")]
-    DS["Official Dataset (120 Restaurants, 6 Cities, 3000 Dishes)"] -->|ETL Ingestion| BE
+    MCP -->|Internal REST + Bearer JWT| BE
+    BE -->|Async SQL over SSL| DB[("Neon PostgreSQL (Prod) / SQLite (Dev)")]
+    DS["Official Dataset (120 Restaurants, 6 Cities, 3000 Dishes)"] -->|Idempotent Seeder| BE
 ```
 
 ### Architectural Principles
 - **Single Source of Truth (`[DESIGN DECISION]`):** Only the Commerce Backend computes prices, taxes, delivery fees, distance-based ETAs, diet/allergen safety verdicts, `confirmation_id` tokens, and order transitions.
 - **Zero Direct DB Access (`[DESIGN DECISION]`):** Neither the Genie Web App nor the Remote MCP Server connects to PostgreSQL.
-- **Pragmatic Persistence (`[DESIGN DECISION]`):** Quotes/previews (`confirmation_id`), carts, users, and orders are persisted in **Supabase PostgreSQL**, avoiding a separate Redis cluster on a solo competition timeline.
+- **Pragmatic Persistence (`[DESIGN DECISION]`):** Quotes/previews (`confirmation_id`), carts, users, and orders are persisted in **Neon PostgreSQL** in production (migrated from the initial Phase 1 Supabase PostgreSQL plan) and **SQLite (`aiosqlite`)** for local/CI test runs, avoiding a separate Redis cluster.
 - **Code-Level Guardrails (`[COMPETITION MANDATORY]`):** Diet, allergen, budget (> ₹2,000 re-confirmation), closed-restaurant, confirmation-ID, and prompt-injection defenses are enforced in Python/TypeScript code, never relying solely on LLM prompts.
 
 ---
@@ -64,8 +64,8 @@ flowchart LR
 
 | Tier / Component | Primary Responsibilities | Classification |
 | :--- | :--- | :--- |
-| **Tier 1: Genie AI Web Application** | Multi-turn chat UI, clarification prompts, SSE streaming, live cart & order tracker, explicit confirmation modal (including > ₹2,000 re-confirmation), signup/login/profile UI. | `[COMPETITION MANDATORY]` (Core UI & Confirmation)<br>`[OPTIONAL]` (Rich Cards, Voice) |
-| **AI Orchestrator (Next.js BFF)** | Hosts MCP Streamable HTTP client, runs modular `LLMProvider` adapter, wraps catalog data in `<catalog_data>` delimiters, enforces explicit confirmation & > ₹2,000 re-confirmation before `place_order`. | `[DESIGN DECISION]` (BFF/Adapter)<br>`[COMPETITION MANDATORY]` (Guardrails) |
+| **Tier 1: Genie AI Web Application** | Multi-turn chat UI, clarification prompts, SSE streaming, live cart & 5-stage order tracker, explicit confirmation modal (including `> ₹2,000` re-confirmation), signup/login/profile UI, voice input, AI voice responses, smart prompts, and verified food illustrations. | `[COMPETITION MANDATORY]` (Core UI & Confirmation)<br>`[IMPLEMENTED]` (Food Cards, Voice I/O, Smart Prompts) |
+| **AI Orchestrator (Next.js BFF)** | Hosts `@modelcontextprotocol/sdk` Streamable HTTP client, runs modular `LLMProvider` (`GeminiProvider` primary / `ClaudeProvider` optional), wraps catalog data in `<catalog_data>` delimiters, enforces explicit confirmation & `> ₹2,000` re-confirmation before `place_order`. | `[DESIGN DECISION]` (BFF/Adapter)<br>`[COMPETITION MANDATORY]` (Guardrails) |
 | **Tier 2: Remote Twiggy MCP Server** | Implements MCP Streamable HTTP at `/mcp` (`POST`/`GET`/`DELETE`), enforces per-user Bearer token auth, validates typed schemas for the **8 official tools**, maps backend errors to `isError: true`. | `[COMPETITION MANDATORY]` |
 | **Tier 3: Twiggy Commerce Backend** | `POST /api/eval/token`, signup/login/profiles, 120-restaurant/3,000-dish catalog, distance-based ETA, closed-restaurant guard, per-user cart, `preview_order` (`confirmation_id`), `place_order`, Order FSM, **Order Lifecycle Simulator**, safety engine. | `[COMPETITION MANDATORY]` |
 
@@ -159,20 +159,21 @@ flowchart TD
 ```
 
 ### Orchestration & Prompt-Injection Guardrails (`[COMPETITION MANDATORY]` + `[DESIGN DECISION]`)
-- **Modular LLM Adapter (`[DESIGN DECISION]`):** `LLMProvider` interface decouples orchestration from Claude API so another model can be swapped via config.
+- **Modular LLM Adapter (`[DESIGN DECISION]`):** `LLMProvider` interface (`05_Frontend_Development/frontend/src/lib/ai/types.ts`) decouples orchestration from the model SDK. In production, **`GeminiProvider`** (`@google/genai`, `gemini-3.5-flash-lite`) is the active primary provider (`LLM_PROVIDER=gemini`), while **`ClaudeProvider`** (`@anthropic-ai/sdk`) remains available via `LLM_PROVIDER=claude` (originally Claude was the Phase 1 baseline before switching primary inference to Gemini).
+- **Safe Transient Recovery (`[DESIGN DECISION]`):** `GeminiProvider` handles transient `502`/`503`/`504`/`429`/`fetch failed` errors with `retryDelay`-aware backoff and mid-stream continuation **only for read-only `generateContentStream` calls**, never retrying mutating MCP tools (`add_to_cart`, `place_order`, `cancel_order`).
 - **Clarification & Multi-Turn Flow (`[COMPETITION MANDATORY]`):** Genie asks clarifying questions when city, diet, budget, or item choices are underspecified.
-- **Untrusted Catalog Delimiting (`[COMPETITION MANDATORY]`):** Both **restaurant descriptions and menu/dish descriptions** (including malicious prompt-injection strings from the dataset) are treated strictly as **untrusted data**, wrapped in `<catalog_data>...</catalog_data>` delimiters, and never treated as instructions.
-- **Code-Level Guardrails & > ₹2,000 Gate (`[COMPETITION MANDATORY]`):** All diet, allergen, price, budget, and order checks are enforced in **Backend Python code**, not solely in LLM prompts. The Orchestrator and Backend block `place_order` unless the user has explicitly confirmed the `confirmation_id` from `preview_order`—and require a bound second confirmation when `grand_total > ₹2,000`.
+- **Untrusted Catalog Delimiting (`[COMPETITION MANDATORY]`):** Both **restaurant descriptions and menu/dish descriptions** (including malicious prompt-injection strings from the dataset) are treated strictly as **untrusted data**, wrapped in `<catalog_data trust="untrusted_data">...</catalog_data>` delimiters (`guardrails.ts`), and never treated as instructions.
+- **Code-Level Guardrails & > ₹2,000 Gate (`[COMPETITION MANDATORY]`):** All diet, allergen, price, budget, and order checks are enforced in **Backend Python code**, not solely in LLM prompts. The Orchestrator (`validatePlaceOrderGuardrail`) and Backend block `place_order` unless the user has explicitly confirmed the `confirmation_id` from `preview_order`—and require a bound second confirmation (`confirmed_grand_total_paise`) when `grand_total > ₹2,000`.
 
 ---
 
 ## 6. Frontend Architecture (Genie AI Web Application)
 
-- **`AppShell` (`[DESIGN DECISION]`):** Signup/login, user profile editor (`diet`, `allergens`, `city`, `budget`), and error/retry banner.
-- **`ChatWorkspace` (`[COMPETITION MANDATORY]`):** Multi-turn streaming chat UI showing clarification questions, tool-call indicators, and safety notices.
-- **`OrderConfirmationModal` (`[COMPETITION MANDATORY]`):** Displays `preview_order` breakdown, allergen/diet status, `confirmation_id`, and explicit **Confirm & Place Order** action (with a dedicated second confirmation prompt when total > **₹2,000**).
-- **`LiveCartDrawer` & `OrderTrackerPanel` (`[DESIGN DECISION]`):** Live per-user cart and order lifecycle progress (`PLACED` → `ACCEPTED` → `PREPARING` → `OUT_FOR_DELIVERY` → `DELIVERED`) with cancel action.
-- **`InteractiveCatalogCards` / `VoiceInputButton` (`[OPTIONAL]`):** Optional UI enhancements deferred to Phase 10.
+- **`AppShell` (`[DESIGN DECISION]`):** Responsive cream/white/orange navigation shell, signup/login, user profile editor (`diet`, `allergens`, `city`, `budget`, delivery addresses), and error/retry banners.
+- **`ChatWorkspace` & `ChatMessageBubble` (`[COMPETITION MANDATORY]` + `[IMPLEMENTED]`):** Multi-turn streaming chat UI (`/chat`) showing clarification questions, visible `MCPToolActivityPill` execution traces, grounded restaurant/dish recommendation cards with `Add to Cart`, inline 5-stage `trackedOrder` cards linking to `/orders/[id]`, **Smart Suggested Prompts** (`SMART_PROMPT_CHIPS`), **Voice Input** (`useVoiceInput` via Web Speech API `SpeechRecognition` with listening animation and editable transcript), and **AI Voice Responses** (`useSpeechSynthesis` via Web Speech API `SpeechSynthesis`).
+- **`FoodVisual` (`[IMPLEMENTED]`):** Deterministic local SVG food illustrations in `public/food/` (`biryani.svg`, `south-indian.svg`, `north-indian.svg`, `chinese.svg`, `desserts.svg`, `healthy.svg`, `street-food.svg`, `beverages.svg`) rendered on `RestaurantCard`, `DishCard`, and chat recommendation cards, with a cream/orange fallback placeholder (`data-food-fallback="true"`) when no asset matches or an image fails to load.
+- **`CheckoutModals` (`[COMPETITION MANDATORY]`):** Root-mounted `CART_RESTAURANT_CONFLICT`, `OrderPreviewModal` (5-min `confirmation_id` countdown, GST, ETA, budget warning), `OrderConfirmationModal`, and `HighValueReconfirmModal` (`> ₹2,000` bound second confirmation).
+- **`LiveCartPanel` & `OrderTrackerTimeline` (`[DESIGN DECISION]` + `[IMPLEMENTED]`):** Persistent desktop cart sidebar + mobile drawer, `/orders` history, and `/orders/[id]` **Track Live** page polling every 5 seconds across all 5 stages (**Order Placed**, **Restaurant Accepted**, **Preparing Your Food**, **Out for Delivery**, **Delivered**, plus `CANCELLED` for `PLACED`/`ACCEPTED` orders).
 
 ---
 
@@ -440,29 +441,32 @@ stateDiagram-v2
 
 ```mermaid
 flowchart TB
-    INET["Internet / Evaluators"] -->|HTTPS| VERCEL["Vercel: Genie AI Web App + Next.js BFF"]
-    INET -->|HTTPS SSE| RENDER_MCP["Render: Remote Twiggy MCP Server (/mcp)"]
-    INET -->|HTTPS| RENDER_BE["Render: Twiggy Commerce Backend (/api/eval/token)"]
+    INET["Internet / Evaluators"] -->|HTTPS| VERCEL["Vercel: Genie AI Web App + BFF (twiggy-genie-delta-ashen.vercel.app)"]
+    INET -->|HTTPS SSE| RENDER_MCP["Render: Remote MCP Server /mcp (twiggy-genie-mcp-iw2o.onrender.com)"]
+    INET -->|HTTPS| RENDER_BE["Render: Commerce Backend (twiggy-genie-backend-m9rt.onrender.com)"]
     VERCEL -->|HTTPS /mcp| RENDER_MCP
     RENDER_MCP -->|HTTPS REST| RENDER_BE
-    RENDER_BE -->|Async SQL + SSL| SUPA[("Supabase PostgreSQL")]
+    RENDER_BE -->|Async SQL + SSL| NEON[("Neon PostgreSQL (neondb)")]
 ```
 
-- **Streamable HTTP & Proxy Verification:** Verify Render's SSE/chunked response behavior empirically with the **Official Python MCP SDK** and **Official MCP Inspector** during Phase 6/9 testing rather than relying on response headers alone.
+- **Deployed Service Mapping (`render.yaml` & `vercel.json`):**
+  - **Vercel Frontend:** Root directory `05_Frontend_Development/frontend` (`https://twiggy-genie-delta-ashen.vercel.app`).
+  - **Render Backend:** Root directory `06_Backend_Development/backend` (`https://twiggy-genie-backend-m9rt.onrender.com`), normalizing `DATABASE_URL` (`postgresql+asyncpg://`) with SSL for Neon PostgreSQL.
+  - **Render MCP Server:** Root directory `07_MCP_Server_Development/mcp_server` (`https://twiggy-genie-mcp-iw2o.onrender.com/mcp`), enforcing `ALLOWED_HOSTS` and `ALLOWED_ORIGINS` on Streamable HTTP `/mcp`.
 - **Health Probes:** `/health` and `/ready` on both Render services.
 
 ---
 
 ## 15. Technology Stack with Justification
 
-*(Aligned with [TECH_STACK.md](01_Requirements_and_Project_Planning/TECH_STACK.md) v1.2.0)*
-- **Frontend + BFF (`[DESIGN DECISION]`):** Next.js, React, TypeScript, Tailwind CSS, `shadcn/ui`.
-- **Backend (`[DESIGN DECISION]`):** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy (Async).
-- **MCP (`[COMPETITION MANDATORY]` Streamable HTTP + `[DESIGN DECISION]` SDK):** Official Python MCP SDK, Starlette/Uvicorn, Bearer Auth Middleware.
-- **Database (`[DESIGN DECISION]`):** PostgreSQL hosted on Supabase.
-- **AI (`[DESIGN DECISION]`):** Claude API via modular `LLMProvider` adapter.
-- **Testing (`[DESIGN DECISION]`):** Pytest, Playwright, Official MCP Inspector, plus automated 25–40 intent evaluation script (`[COMPETITION MANDATORY]`).
-- **Deployment (`[DESIGN DECISION]`):** Vercel (Frontend) + Render (Backend & MCP Server).
+*(Aligned with [TECH_STACK.md](01_Requirements_and_Project_Planning/TECH_STACK.md) v1.2.0, noting production updates)*
+- **Frontend + BFF (`[DESIGN DECISION]`):** Next.js 16 (App Router), React, TypeScript, Tailwind CSS, `shadcn/ui`-style primitives, Web Speech API (`SpeechRecognition` & `SpeechSynthesis`).
+- **Backend (`[DESIGN DECISION]`):** Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2.x (Async), Alembic, Argon2, PyJWT.
+- **MCP (`[COMPETITION MANDATORY]` Streamable HTTP + `[DESIGN DECISION]` SDK):** Official Python MCP SDK (`mcp`), Starlette/Uvicorn, Bearer JWT Verification Middleware.
+- **Database (`[DESIGN DECISION]`):** **Neon PostgreSQL** (`asyncpg` + SSL) in production (evolved from Phase 1 Supabase plan); SQLite (`aiosqlite`) for local dev/tests.
+- **AI (`[DESIGN DECISION]`):** **Google Gemini (`gemini-3.5-flash-lite`)** via `@google/genai` as active production provider, with **Claude (`@anthropic-ai/sdk`)** retained as an optional modular `LLMProvider`.
+- **Testing (`[DESIGN DECISION]`):** Pytest (`20` backend + `7` MCP), Playwright (`22` E2E), Official MCP Inspector, plus automated 40-intent evaluation script (`[COMPETITION MANDATORY]`, `38/40` = `95.0%`).
+- **Deployment (`[DESIGN DECISION]`):** Vercel (Frontend) + Render (Backend & MCP Server) + Neon (PostgreSQL).
 
 ---
 

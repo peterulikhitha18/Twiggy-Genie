@@ -20,7 +20,7 @@ Food ordering assistants powered by LLMs often hallucinate menu items, ignore di
 
 ### Solution
 Twiggy Genie separates intelligence, tool transport, and commerce state across three decoupled components:
-1. **Twiggy Commerce Backend (FastAPI + SQLAlchemy + PostgreSQL/SQLite):** Authoritative source of truth for catalog, distance-based ETA, deterministic paise pricing, diet/allergen safety, single-use `confirmation_id` quotes, `> ₹2,000` second-confirmation enforcement, transactional idempotent order placement, and an automated 5-stage order lifecycle simulator.
+1. **Twiggy Commerce Backend (FastAPI + SQLAlchemy + Neon PostgreSQL / SQLite):** Authoritative source of truth for catalog, distance-based ETA, deterministic paise pricing, diet/allergen safety, single-use `confirmation_id` quotes, `> ₹2,000` second-confirmation enforcement, transactional idempotent order placement, and an automated 5-stage order lifecycle simulator.
 2. **Remote Twiggy MCP Server (Official Python MCP SDK + Streamable HTTP at `/mcp`):** Exposes the **8 official MCP tools** with typed schemas, per-user JWT verification, and Bearer token forwarding to the backend without duplicating business logic.
 3. **Genie AI Web Application (Next.js App Router + TypeScript + Tailwind CSS):** Responsive cream/white/orange UI featuring a server-side BFF (`/api/chat`) that orchestrates **Google Gemini (`gemini-3.5-flash-lite`)** (with optional Claude fallback), streams visible MCP tool execution traces, wraps catalog text in `<catalog_data>` delimiters, and enforces UI confirmation modals.
 
@@ -38,7 +38,9 @@ Twiggy Genie separates intelligence, tool transport, and commerce state across t
   - `preview_order` generates a single-use, 5-minute expiring `confirmation_id` bound to the user, cart version, and delivery address.
   - `place_order` is intercepted at the BFF guardrail level and validated on the backend; orders **above ₹2,000** require a **second explicit confirmation** bound to the exact `grand_total_paise`.
 - **Prompt-Injection Defense:** Malicious restaurant descriptions are wrapped inside `<catalog_data trust="untrusted_data">` delimiters and never treated as instructions.
-- **Order Tracking & Lifecycle Simulator:** Real-time polling across `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` (plus `CANCELLED` for `PLACED`/`ACCEPTED` orders).
+- **Live Order Tracking Timeline & Track Live Page (`/orders`, `/orders/[id]`):** Displays all five stages (**Order Placed**, **Restaurant Accepted**, **Preparing Your Food**, **Out for Delivery**, **Delivered**) plus `CANCELLED` handling with distinct completed/current/upcoming states, order ID, restaurant name, estimated delivery time, 5-second live polling, and inline chat tracking cards (`Track Live` link).
+- **Food Recommendation Illustrations (`FoodVisual.tsx`):** Verified local SVG cuisine/dish illustrations in `public/food/` (`biryani.svg`, `south-indian.svg`, `north-indian.svg`, `chinese.svg`, `desserts.svg`, `healthy.svg`, `street-food.svg`, `beverages.svg`) across restaurant, dish, and chat recommendation cards, with a cream/white/orange fallback placeholder when no asset matches or an image fails to load.
+- **Voice Input, AI Voice Responses & Smart Suggested Prompts (`/chat`):** Browser Web Speech API (`SpeechRecognition`) microphone input with listening animation and editable transcript; per-message `SpeechSynthesis` play/stop speaker button; and one-click `SMART_PROMPT_CHIPS` for vegetarian, Jain, budget (`< ₹250`), restaurant discovery, and order tracking queries.
 - **Official Evaluation Support:** `POST /api/eval/token` creates an isolated evaluation user/profile/address and returns a usable MCP Bearer JWT.
 
 ---
@@ -51,9 +53,9 @@ Twiggy Genie separates intelligence, tool transport, and commerce state across t
 | **AI / BFF** | `@google/genai` (`gemini-3.5-flash-lite`), `@anthropic-ai/sdk` (optional), `@modelcontextprotocol/sdk` |
 | **Remote MCP Server** | Python 3.12+, Official Python MCP SDK (`mcp==2.4.0`), Starlette, Uvicorn, Streamable HTTP (`/mcp`) |
 | **Commerce Backend** | Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2.x (async), Alembic, Argon2, PyJWT |
-| **Database** | SQLite (`aiosqlite`) for local dev/testing; Supabase PostgreSQL (`asyncpg`) for production |
+| **Database** | SQLite (`aiosqlite`) for local dev/testing; Neon PostgreSQL (`asyncpg`) for production |
 | **Testing** | Pytest, pytest-asyncio, Playwright (E2E), Official MCP Inspector |
-| **Deployment** | Vercel (Frontend), Render (Backend & MCP Server), Supabase (PostgreSQL) |
+| **Deployment** | Vercel (Frontend), Render (Backend & MCP Server), Neon (PostgreSQL) |
 
 ---
 
@@ -73,7 +75,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) (synchronized with [01_Requirements_and_P
                            [ Twiggy Commerce Backend (FastAPI) ]
                                       │
                                       ▼ (SQLAlchemy Async)
-                           [ PostgreSQL (Supabase) / SQLite ]
+                           [ Neon PostgreSQL / SQLite ]
 ```
 
 ---
@@ -103,7 +105,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) (synchronized with [01_Requirements_and_P
 
 1. Download the official dataset archive:
    `https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip`
-2. Extract it into `02_Research_and_Dataset_Analysis/twiggy_genie_v1/` at the repository root so the folder matches `DATASET_PATH=../02_Research_and_Dataset_Analysis/twiggy_genie_v1` (configured in `backend/app/core/config.py` and `backend/.env.example`):
+2. Extract it into `02_Research_and_Dataset_Analysis/twiggy_genie_v1/` at the repository root so the folder matches `DATASET_PATH=../../02_Research_and_Dataset_Analysis/twiggy_genie_v1` (configured in `06_Backend_Development/backend/app/core/config.py` and `.env.example`):
    ```text
    02_Research_and_Dataset_Analysis/
    └── twiggy_genie_v1/
@@ -117,7 +119,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) (synchronized with [01_Requirements_and_P
 
 ### 1. Backend Setup
 ```powershell
-cd backend
+cd 06_Backend_Development/backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -128,21 +130,21 @@ python -m app.scripts.seed_dataset
 
 ### 2. MCP Server Setup
 ```powershell
-cd mcp_server
+cd 07_MCP_Server_Development/mcp_server
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 copy .env.example .env
 ```
-Ensure `JWT_SECRET` in `mcp_server/.env` matches `backend/.env`.
+Ensure `JWT_SECRET` in `07_MCP_Server_Development/mcp_server/.env` matches `06_Backend_Development/backend/.env`.
 
 ### 3. Frontend Setup
 ```powershell
-cd frontend
+cd 05_Frontend_Development/frontend
 npm install
 copy .env.example .env.local
 ```
-Add your `GEMINI_API_KEY` to `frontend/.env.local` (never commit `.env.local`).
+Add your `GEMINI_API_KEY` to `05_Frontend_Development/frontend/.env.local` (never commit `.env.local`).
 
 ---
 
@@ -162,15 +164,15 @@ Start all three services in separate terminals:
 
 ```powershell
 # Terminal 1 — FastAPI Commerce Backend (port 8000)
-cd backend
+cd 06_Backend_Development/backend
 .\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000
 
 # Terminal 2 — Remote MCP Server (port 8001)
-cd mcp_server
+cd 07_MCP_Server_Development/mcp_server
 .\.venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8001
 
 # Terminal 3 — Next.js Genie AI Web App (port 3000)
-cd frontend
+cd 05_Frontend_Development/frontend
 npm run dev
 ```
 
@@ -199,7 +201,7 @@ Full details are documented in [PHASE_8_TEST_REPORT.md](11_Testing_and_Evaluatio
 - **Backend Pytest:** `20 passed, 0 failed`
 - **MCP Server Pytest:** `7 passed, 0 failed`
 - **Frontend TypeScript & Production Build (`tsc --noEmit` & `next build`):** `0 errors, 13/13 routes built`
-- **Playwright E2E & Security Suite:** `15 passed, 0 failed`
+- **Playwright E2E & Security Suite:** `22 passed, 0 failed` (covering auth/profile, catalog/safety, cart/checkout `> ₹2,000` gates, MCP/Gemini guardrails, voice input, AI voice responses, smart suggested prompts, 5-stage live order tracking, and food recommendation cards + fallback placeholders).
 
 ---
 
@@ -222,6 +224,7 @@ See [PHASE_9_DEPLOYMENT_GUIDE.md](12_Cloud_Deployment_and_Production_Verificatio
 - [03_Database_and_API_Design/DATABASE_DESIGN.md](03_Database_and_API_Design/DATABASE_DESIGN.md)
 - [03_Database_and_API_Design/API_SPECIFICATION.md](03_Database_and_API_Design/API_SPECIFICATION.md)
 - [04_UI_UX_Design/](04_UI_UX_Design/)
+- [09_README_and_Project_Documentation/COMPETITION_WALKTHROUGH.md](09_README_and_Project_Documentation/COMPETITION_WALKTHROUGH.md)
 - [PHASE_7_COMPLETION_REPORT.md](09_README_and_Project_Documentation/PHASE_7_COMPLETION_REPORT.md)
 - [PHASE_8_TEST_REPORT.md](11_Testing_and_Evaluation_Report/PHASE_8_TEST_REPORT.md)
 - [PHASE_9_DEPLOYMENT_GUIDE.md](12_Cloud_Deployment_and_Production_Verification/PHASE_9_DEPLOYMENT_GUIDE.md)
